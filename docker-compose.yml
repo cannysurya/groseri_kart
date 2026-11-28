@@ -1,0 +1,15 @@
+services:
+  homecart:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: homecart
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:////data/grocery.db
+      - SQLITE_JOURNAL_MODE=DELETE
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    volumes:
+      - ./data:/data

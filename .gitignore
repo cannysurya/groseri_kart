@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+*.sqlite3
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Node / Frontend
+node_modules/
+dist/
+.tmp/
+*.local
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
