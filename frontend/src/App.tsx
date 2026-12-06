@@ -6,6 +6,7 @@ import { AuditPage } from './pages/AuditPage';
 import { ShopPage } from './pages/ShopPage';
 import { ScanBillPage } from './pages/ScanBillPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { InsightsPage } from './pages/InsightsPage';
 import type { Item, ShoppingList, ListItem, ItemCreateInput, ItemUpdateInput } from './types';
 import { fetchItems, createItem, updateItem, deleteItem } from './api/items';
 import {
@@ -21,6 +22,7 @@ import { ShoppingBag, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react'
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabType>('shop');
+  const [insightsGenericName, setInsightsGenericName] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [activeTrip, setActiveTrip] = useState<ShoppingList | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -294,6 +296,11 @@ export function App() {
     setActiveTab('catalog');
   };
 
+  const handleOpenInsights = (genericName: string) => {
+    setInsightsGenericName(genericName);
+    setActiveTab('insights');
+  };
+
   // Count items not yet checked in cart for the badge
   const unpickedCount = activeTrip?.items?.filter((i) => !i.is_checked_in_cart).length || 0;
 
@@ -386,6 +393,7 @@ export function App() {
                 onUpdateItemPrice={handleUpdateItemPrice}
                 onRemoveItemFromTrip={handleRemoveItemFromTrip}
                 onCompleteTrip={handleCompleteTrip}
+                onViewInsights={handleOpenInsights}
               />
             )}
             {activeTab === 'scan' && (
@@ -394,12 +402,19 @@ export function App() {
                 showToast={showToast}
               />
             )}
+            {activeTab === 'insights' && (
+              <InsightsPage
+                items={items}
+                initialGenericName={insightsGenericName}
+              />
+            )}
             {activeTab === 'catalog' && (
               <CatalogPage
                 items={items}
                 onCreateItem={handleCreateMasterItem}
                 onUpdateItem={handleUpdateMasterItem}
                 onDeleteItem={handleDeleteMasterItem}
+                onViewInsights={handleOpenInsights}
               />
             )}
           </>

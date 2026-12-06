@@ -108,6 +108,68 @@ class BrandPriceInfo(BaseModel):
     last_trip_date: Optional[date] = None
     unit: str
 
+
+class StoreComparisonSummary(BaseModel):
+    cheapest_store: str
+    cheapest_avg_price: float
+    savings_per_unit: float
+    normalized_unit: str = "kg"
+    compared_store: Optional[str] = None
+
+
+class PriceHistoryPoint(BaseModel):
+    trip_date: date
+    store_name: str
+    brand: str
+    item_name: str
+    qty: float
+    unit: str
+    price_paid: float
+    unit_price: float
+
+
+class PriceHistorySummary(BaseModel):
+    min_unit_price: Optional[float] = None
+    min_store: Optional[str] = None
+    min_date: Optional[date] = None
+    max_unit_price: Optional[float] = None
+    avg_unit_price: Optional[float] = None
+    latest_unit_price: Optional[float] = None
+    latest_store: Optional[str] = None
+
+
+class PriceHistoryResponse(BaseModel):
+    generic_name: str
+    normalized_unit: str
+    brands: List[str] = []
+    stores: List[str] = []
+    summary: PriceHistorySummary
+    points: List[PriceHistoryPoint] = []
+
+
+class StorePriceStats(BaseModel):
+    store_name: str
+    avg_unit_price: float
+    latest_unit_price: float
+    last_bought_date: date
+    purchase_count: int
+
+
+class StoreComparisonItem(BaseModel):
+    generic_name: str
+    normalized_unit: str
+    cheapest_store: str
+    cheapest_avg_price: float
+    savings_per_unit: float
+    compared_store: Optional[str] = None
+    stores: List[StorePriceStats] = []
+
+
+class MonthlySpendItem(BaseModel):
+    month: str
+    total: float
+    by_store: dict[str, float] = {}
+
 class ListItemRead(ListItemBase):
     id: int
     list_id: int
@@ -126,6 +188,8 @@ class ListItemRead(ListItemBase):
     last_trip_date: Optional[date] = None
     # Brand prices for generic comparison
     brand_price_history: List[BrandPriceInfo] = []
+    # Store-to-store comparison if history exists across 2+ stores
+    store_comparison: Optional[StoreComparisonSummary] = None
 
 class ShoppingListRead(ShoppingListBase):
     id: int
@@ -190,6 +254,20 @@ class ReceiptConfirmPayload(BaseModel):
     trip_date: Optional[date] = None
     total_bill_amount: Optional[float] = None
     items: List[ReceiptConfirmItem]
+
+
+def get_normalized_unit_label(unit: str) -> str:
+    """
+    Derives a consistent display unit (kg for g/kg, L for ml/L, pc for pcs/pack).
+    """
+    u = (unit or "").lower().strip()
+    if u in ("g", "kg"):
+        return "kg"
+    elif u in ("ml", "l", "ltr", "litre", "liter"):
+        return "L"
+    elif u in ("pcs", "pc", "pack"):
+        return "pc"
+    return unit.strip() or "pc"
 
 
 def normalize_unit_price(price_paid: Optional[float], needed_qty: float, unit: str) -> Optional[float]:

@@ -13,14 +13,15 @@ from sqlmodel import Session
 
 from backend.database import init_db, engine
 from backend.seed import seed_database
-from backend.routers import items, trips, receipts
+from backend.routers import items, trips, receipts, analytics
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize database tables, run schema migrations, and seed if empty
+    # Initialize database tables and run schema migrations
     init_db()
-    with Session(engine) as session:
-        seed_database(session)
+    if os.getenv("AUTO_SEED", "false").lower() == "true":
+        with Session(engine) as session:
+            seed_database(session)
     yield
 
 app = FastAPI(
@@ -43,6 +44,7 @@ app.add_middleware(
 app.include_router(items.router, prefix="/api")
 app.include_router(trips.router, prefix="/api")
 app.include_router(receipts.router, prefix="/api")
+app.include_router(analytics.router, prefix="/api")
 
 @app.get("/api/health")
 def health_check():

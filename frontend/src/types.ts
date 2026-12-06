@@ -46,6 +46,68 @@ export interface ItemUpdateInput {
   last_store?: string | null;
 }
 
+export interface StoreComparisonSummary {
+  cheapest_store: string;
+  cheapest_avg_price: number;
+  savings_per_unit: number;
+  normalized_unit: string;
+  compared_store?: string | null;
+}
+
+export interface PriceHistoryPoint {
+  trip_date: string;
+  store_name: string;
+  brand: string;
+  item_name: string;
+  qty: number;
+  unit: string;
+  price_paid: number;
+  unit_price: number;
+}
+
+export interface PriceHistorySummary {
+  min_unit_price?: number | null;
+  min_store?: string | null;
+  min_date?: string | null;
+  max_unit_price?: number | null;
+  avg_unit_price?: number | null;
+  latest_unit_price?: number | null;
+  latest_store?: string | null;
+}
+
+export interface PriceHistoryResponse {
+  generic_name: string;
+  normalized_unit: string;
+  brands: string[];
+  stores: string[];
+  summary: PriceHistorySummary;
+  points: PriceHistoryPoint[];
+}
+
+export interface StorePriceStats {
+  store_name: string;
+  avg_unit_price: number;
+  latest_unit_price: number;
+  last_bought_date: string;
+  purchase_count: number;
+}
+
+export interface StoreComparisonItem {
+  generic_name: string;
+  normalized_unit: string;
+  cheapest_store: string;
+  cheapest_avg_price: number;
+  savings_per_unit: number;
+  compared_store?: string | null;
+  stores: StorePriceStats[];
+}
+
+export interface MonthlySpendItem {
+  month: string;
+  total: number;
+  by_store: Record<string, number>;
+}
+
 export interface ListItem {
   id: number;
   list_id: number;
@@ -67,6 +129,7 @@ export interface ListItem {
   last_store?: string | null;
   last_trip_date?: string | null;
   brand_price_history?: BrandPriceInfo[];
+  store_comparison?: StoreComparisonSummary | null;
 }
 
 export interface ShoppingList {

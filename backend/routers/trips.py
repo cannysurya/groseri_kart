@@ -10,6 +10,7 @@ from backend.models import (
     ListItemUpdate,
     ListItemRead,
     BrandPriceInfo,
+    StoreComparisonSummary,
     ShoppingList,
     ShoppingListUpdate,
     ShoppingListComplete,
@@ -18,6 +19,7 @@ from backend.models import (
     normalize_unit_price,
 )
 from backend.routers.items import get_last_price_map
+from backend.routers.analytics import get_store_comparison_map
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -61,9 +63,19 @@ def build_brand_price_history(item: Item, price_map: Dict[int, dict], session: S
             )
     return history_list
 
-def build_list_item_read(li: ListItem, item: Item, price_map: Dict[int, dict], session: Session) -> ListItemRead:
+def build_list_item_read(
+    li: ListItem,
+    item: Item,
+    price_map: Dict[int, dict],
+    session: Session,
+    store_comparison_map: Optional[Dict[str, StoreComparisonSummary]] = None,
+) -> ListItemRead:
     history = price_map.get(item.id, {})
     brand_history = build_brand_price_history(item, price_map, session)
+    generic_display = item.generic_name or item.name
+    if store_comparison_map is None:
+        store_comparison_map = get_store_comparison_map(session, {generic_display})
+    store_comp = store_comparison_map.get(generic_display.strip().lower())
     return ListItemRead(
         id=li.id,
         list_id=li.list_id,
@@ -74,7 +86,7 @@ def build_list_item_read(li: ListItem, item: Item, price_map: Dict[int, dict], s
         price_paid=li.price_paid,
         unit_price=li.unit_price,
         item_name=item.name,
-        generic_name=item.generic_name or item.name,
+        generic_name=generic_display,
         brand=item.brand or "Unbranded",
         category=item.category,
         kitchen_zone=item.kitchen_zone,
@@ -85,6 +97,7 @@ def build_list_item_read(li: ListItem, item: Item, price_map: Dict[int, dict], s
         last_store=history.get("last_store") or item.last_store,
         last_trip_date=history.get("last_trip_date"),
         brand_price_history=brand_history,
+        store_comparison=store_comp,
     )
 
 def build_trip_response(trip: ShoppingList, session: Session) -> ShoppingListRead:
@@ -94,12 +107,22 @@ def build_trip_response(trip: ShoppingList, session: Session) -> ShoppingListRea
 
     price_map = get_last_price_map(session)
 
-    enriched_items: list[ListItemRead] = []
+    items_by_id: Dict[int, Item] = {}
+    generic_names: set[str] = set()
     for li in list_items:
         item = session.get(Item, li.item_id)
+        if item:
+            items_by_id[li.item_id] = item
+            generic_names.add((item.generic_name or item.name).strip())
+
+    store_comparison_map = get_store_comparison_map(session, generic_names) if generic_names else {}
+
+    enriched_items: list[ListItemRead] = []
+    for li in list_items:
+        item = items_by_id.get(li.item_id)
         if not item:
             continue
-        enriched_items.append(build_list_item_read(li, item, price_map, session))
+        enriched_items.append(build_list_item_read(li, item, price_map, session, store_comparison_map))
 
     return ShoppingListRead(
         id=trip.id,

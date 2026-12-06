@@ -1,7 +1,7 @@
 import React from 'react';
-import { ClipboardCheck, ShoppingBag, Layers, Camera } from 'lucide-react';
+import { ClipboardCheck, ShoppingBag, Layers, Camera, TrendingUp } from 'lucide-react';
 
-export type TabType = 'audit' | 'shop' | 'scan' | 'catalog';
+export type TabType = 'audit' | 'shop' | 'scan' | 'insights' | 'catalog';
 
 interface NavbarProps {
   activeTab: TabType;
@@ -17,23 +17,28 @@ export const Navbar: React.FC<NavbarProps> = ({
   const tabs: { id: TabType; label: string; icon: React.FC<{ className?: string }>; badge?: number }[] = [
     {
       id: 'audit',
-      label: 'Kitchen Audit',
+      label: 'Audit',
       icon: ClipboardCheck,
     },
     {
       id: 'shop',
-      label: 'In-Store Shop',
+      label: 'Shop',
       icon: ShoppingBag,
       badge: shopBadgeCount,
     },
     {
       id: 'scan',
-      label: 'Scan Bill',
+      label: 'Scan',
       icon: Camera,
     },
     {
+      id: 'insights',
+      label: 'Insights',
+      icon: TrendingUp,
+    },
+    {
       id: 'catalog',
-      label: 'Master Catalog',
+      label: 'Catalog',
       icon: Layers,
     },
   ];

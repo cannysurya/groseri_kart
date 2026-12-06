@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, Edit2, Trash2, Layers, IndianRupee, MapPin, Tag } from 'lucide-react';
+import { Search, Plus, Edit2, Trash2, Layers, IndianRupee, MapPin, Tag, TrendingUp } from 'lucide-react';
 import type { Item, ItemCreateInput, ItemUpdateInput } from '../types';
 import { CATEGORIES, KITCHEN_ZONES } from '../types';
 import { ItemModal } from '../components/ItemModal';
@@ -9,6 +9,7 @@ interface CatalogPageProps {
   onCreateItem: (item: ItemCreateInput) => Promise<void>;
   onUpdateItem: (id: number, item: ItemUpdateInput) => Promise<void>;
   onDeleteItem: (id: number) => Promise<void>;
+  onViewInsights?: (genericName: string) => void;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
@@ -16,6 +17,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onCreateItem,
   onUpdateItem,
   onDeleteItem,
+  onViewInsights,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -218,8 +220,18 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
                   </div>
                 </div>
 
-                {/* Edit & Delete Action Buttons */}
+                {/* Insights, Edit & Delete Action Buttons */}
                 <div className="flex items-center gap-1 flex-shrink-0">
+                  {onViewInsights && (
+                    <button
+                      type="button"
+                      onClick={() => onViewInsights(item.generic_name || item.name)}
+                      className="p-2 rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 transition"
+                      title="View price trends"
+                    >
+                      <TrendingUp className="w-4 h-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(item)}

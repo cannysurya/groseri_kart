@@ -10,6 +10,7 @@ import {
   IndianRupee,
   ShoppingBag,
   Layers,
+  TrendingUp,
 } from 'lucide-react';
 import type { ShoppingList, ListItem } from '../types';
 import { STORES } from '../types';
@@ -23,6 +24,7 @@ interface ShopPageProps {
   onUpdateItemPrice: (item: ListItem, pricePaid: number | null) => Promise<void>;
   onRemoveItemFromTrip: (listItemId: number) => Promise<void>;
   onCompleteTrip: (totalBill: number) => Promise<void>;
+  onViewInsights?: (genericName: string) => void;
 }
 
 export const ShopPage: React.FC<ShopPageProps> = ({
@@ -32,6 +34,7 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   onUpdateItemPrice,
   onRemoveItemFromTrip,
   onCompleteTrip,
+  onViewInsights,
 }) => {
   const [isOtherStore, setIsOtherStore] = useState(false);
   const [customStore, setCustomStore] = useState('');
@@ -168,6 +171,23 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                   lastStore={item.last_store}
                 />
               )}
+
+              {/* Store-to-Store Comparison Badge */}
+              {item.store_comparison && (() => {
+                const sc = item.store_comparison;
+                const currentStore = (activeTrip.store_name || '').trim().toLowerCase();
+                const isBestHere = currentStore === sc.cheapest_store.trim().toLowerCase();
+                const savingsText = `₹${sc.savings_per_unit.toFixed(0)}/${sc.normalized_unit}`;
+                return isBestHere ? (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full border border-emerald-200">
+                    Best price here (Save {savingsText}{sc.compared_store ? ` vs ${sc.compared_store}` : ''})
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full border border-amber-200">
+                    Usually {savingsText} cheaper @ {sc.cheapest_store}
+                  </span>
+                );
+              })()}
             </div>
 
             {/* Brand Price History Comparison (Phase 2 feature) */}
@@ -239,15 +259,27 @@ export const ShopPage: React.FC<ShopPageProps> = ({
                 )}
               </div>
 
-              {/* Delete item button */}
-              <button
-                type="button"
-                onClick={() => onRemoveItemFromTrip(item.id)}
-                className="text-slate-300 hover:text-red-500 p-1 rounded-md transition"
-                title="Remove from this trip"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+              {/* Chart & Delete item buttons */}
+              <div className="flex items-center gap-1">
+                {onViewInsights && (
+                  <button
+                    type="button"
+                    onClick={() => onViewInsights(item.generic_name || item.item_name)}
+                    className="text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 p-1.5 rounded-md transition"
+                    title="View price trends"
+                  >
+                    <TrendingUp className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemoveItemFromTrip(item.id)}
+                  className="text-slate-300 hover:text-red-500 p-1 rounded-md transition"
+                  title="Remove from this trip"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
