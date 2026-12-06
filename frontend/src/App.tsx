@@ -325,7 +325,7 @@ export function App() {
                 HomeCart
               </span>
               <span className="block text-[10px] text-emerald-700 font-bold uppercase tracking-widest leading-none mt-0.5">
-                Indian Household PWA
+                Audit & Shop
               </span>
             </div>
           </div>
