@@ -275,7 +275,6 @@ export const ScanBillPage: React.FC<ScanBillPageProps> = ({
               ref={fileInputRef}
               accept="image/*"
               multiple
-              capture="environment"
               onChange={handleFileChange}
               className="hidden"
             />
