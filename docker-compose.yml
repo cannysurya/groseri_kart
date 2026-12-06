@@ -12,4 +12,7 @@ services:
       - SQLITE_JOURNAL_MODE=DELETE
       - GEMINI_API_KEY=${GEMINI_API_KEY}
     volumes:
-      - ./data:/data
+      - homecart_data:/data
+
+volumes:
+  homecart_data:
