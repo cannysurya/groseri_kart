@@ -1,8 +1,9 @@
 import os
+import io
 import uuid
 import difflib
 from typing import List, Tuple, Dict, Optional
-from PIL import Image
+from PIL import Image, ImageOps
 from fastapi import UploadFile, HTTPException
 from sqlmodel import Session, select
 from google import genai
@@ -41,10 +42,10 @@ INSTRUCTIONS:
    - total_bill_amount: Total final net bill amount printed at the bottom.
 """
 
-def save_and_preprocess_images(files: List[UploadFile]) -> Tuple[List[str], List[Image.Image]]:
+def save_and_preprocess_images(files: List[UploadFile]) -> Tuple[List[str], List[bytes]]:
     """
-    Saves uploaded files to RECEIPTS_DIR, resizes them with Pillow (max width 1600px, JPEG 85),
-    and returns a tuple of (saved_file_paths, pil_images).
+    Saves uploaded files to RECEIPTS_DIR, fixes EXIF orientation, resizes them with Pillow
+    (max width 1600px, JPEG 85), and returns (saved_file_paths, jpeg_bytes_list).
     """
     if not files or len(files) == 0:
         raise HTTPException(status_code=400, detail="No receipt images provided")
@@ -53,11 +54,12 @@ def save_and_preprocess_images(files: List[UploadFile]) -> Tuple[List[str], List
 
     scan_id = uuid.uuid4().hex[:12]
     saved_paths: List[str] = []
-    pil_images: List[Image.Image] = []
+    jpeg_bytes_list: List[bytes] = []
 
     for idx, file in enumerate(files):
         try:
             image = Image.open(file.file)
+            image = ImageOps.exif_transpose(image)
             # Convert RGBA or CMYK to RGB
             if image.mode != "RGB":
                 image = image.convert("RGB")
@@ -69,20 +71,26 @@ def save_and_preprocess_images(files: List[UploadFile]) -> Tuple[List[str], List
                 new_height = int(max_width * aspect_ratio)
                 image = image.resize((max_width, new_height), Image.Resampling.LANCZOS)
 
+            buf = io.BytesIO()
+            image.save(buf, format="JPEG", quality=85)
+            jpeg_bytes = buf.getvalue()
+
             filename = f"{scan_id}_{idx + 1}.jpg"
             dest_path = os.path.join(RECEIPTS_DIR, filename)
-            image.save(dest_path, format="JPEG", quality=85, optimize=True)
+            with open(dest_path, "wb") as out_f:
+                out_f.write(jpeg_bytes)
 
             saved_paths.append(dest_path)
-            pil_images.append(image)
+            jpeg_bytes_list.append(jpeg_bytes)
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Failed to process image {file.filename}: {str(e)}")
 
-    return saved_paths, pil_images
+    return saved_paths, jpeg_bytes_list
 
-def parse_receipt_with_gemini(images: List[Image.Image]) -> ReceiptExtractionResult:
+def parse_receipt_with_gemini(image_bytes_list: List[bytes]) -> ReceiptExtractionResult:
     """
     Calls Gemini 3.8 Flash model via google-genai SDK with structured output schema.
+    Sends compact JPEG bytes directly instead of PIL Images to avoid PNG re-encoding overhead.
     """
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key or not api_key.strip():
@@ -95,10 +103,14 @@ def parse_receipt_with_gemini(images: List[Image.Image]) -> ReceiptExtractionRes
         client = genai.Client(api_key=api_key.strip())
 
         prompt = "Analyze these sequential overlapping supermarket receipt photos, stitch them, extract all line items, net prices, and supermarket metadata according to the structured schema."
+        image_parts = [
+            types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
+            for img_bytes in image_bytes_list
+        ]
 
         response = client.models.generate_content(
             model="gemini-3.8-flash",
-            contents=[*images, prompt],
+            contents=[*image_parts, prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ReceiptExtractionResult,

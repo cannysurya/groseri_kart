@@ -37,10 +37,10 @@ def scan_receipt(
     4. Saves a pending_review receipt_audits row.
     """
     # 1. Save and preprocess images
-    saved_paths, pil_images = save_and_preprocess_images(files)
+    saved_paths, image_bytes_list = save_and_preprocess_images(files)
 
     # 2. Extract structured data with Gemini 3.8 Flash
-    extraction_result = parse_receipt_with_gemini(pil_images)
+    extraction_result = parse_receipt_with_gemini(image_bytes_list)
 
     # If store_name was manually specified, prefer it over OCR
     final_store = (store_name or extraction_result.store_name or "Reliance Smart").strip()
