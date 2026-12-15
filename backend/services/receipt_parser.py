@@ -89,7 +89,7 @@ def save_and_preprocess_images(files: List[UploadFile]) -> Tuple[List[str], List
 
 def parse_receipt_with_gemini(image_bytes_list: List[bytes]) -> ReceiptExtractionResult:
     """
-    Calls Gemini 3.8 Flash model via google-genai SDK with structured output schema.
+    Calls Gemini Flash model via google-genai SDK with structured output schema.
     Sends compact JPEG bytes directly instead of PIL Images to avoid PNG re-encoding overhead.
     """
     api_key = os.environ.get("GEMINI_API_KEY")
@@ -99,8 +99,13 @@ def parse_receipt_with_gemini(image_bytes_list: List[bytes]) -> ReceiptExtractio
             detail="GEMINI_API_KEY is not configured. Please set the GEMINI_API_KEY environment variable to use AI receipt scanning."
         )
 
+    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+
     try:
-        client = genai.Client(api_key=api_key.strip())
+        client = genai.Client(
+            api_key=api_key.strip(),
+            http_options=types.HttpOptions(timeout=90000),
+        )
 
         prompt = "Analyze these sequential overlapping supermarket receipt photos, stitch them, extract all line items, net prices, and supermarket metadata according to the structured schema."
         image_parts = [
@@ -109,13 +114,14 @@ def parse_receipt_with_gemini(image_bytes_list: List[bytes]) -> ReceiptExtractio
         ]
 
         response = client.models.generate_content(
-            model="gemini-3.8-flash",
+            model=model_name,
             contents=[*image_parts, prompt],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=ReceiptExtractionResult,
                 system_instruction=SYSTEM_INSTRUCTION,
                 temperature=0.1,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
             )
         )
 
