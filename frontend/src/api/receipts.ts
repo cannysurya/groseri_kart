@@ -68,25 +68,60 @@ export async function scanReceipt(
   }
   formData.append('link_active_trip', String(linkActiveTrip));
 
-  const response = await fetch('/api/receipts/scan', {
+  const startResponse = await fetch('/api/receipts/scan/start', {
     method: 'POST',
     body: formData,
   });
 
-  if (!response.ok) {
-    let errorDetail = `Receipt scan failed (${response.status})`;
+  if (!startResponse.ok) {
+    let errorDetail = `Receipt scan failed (${startResponse.status})`;
     try {
-      const errJson = await response.json();
+      const errJson = await startResponse.json();
       errorDetail = errJson.detail || errorDetail;
     } catch {
-      if (response.statusText) {
-        errorDetail = `${response.statusText} (${response.status})`;
+      if (startResponse.statusText) {
+        errorDetail = `${startResponse.statusText} (${startResponse.status})`;
       }
     }
     throw new Error(errorDetail);
   }
 
-  return response.json();
+  const { audit_id } = (await startResponse.json()) as { audit_id: number; status: string };
+
+  const pollIntervalMs = 2000;
+  const maxPolls = 90; // up to 3 minutes
+
+  for (let attempt = 0; attempt < maxPolls; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+
+    const statusResp = await fetch(`/api/receipts/${audit_id}/status`);
+    if (!statusResp.ok) {
+      if (statusResp.status === 404) {
+        throw new Error('Receipt scan job not found (404)');
+      }
+      // Retry transient 502/503/504 on polling unless it persists
+      if (attempt < maxPolls - 1 && statusResp.status >= 500) {
+        continue;
+      }
+      throw new Error(`Receipt scan status check failed (${statusResp.status})`);
+    }
+
+    const statusData = (await statusResp.json()) as {
+      audit_id: number;
+      status: 'processing' | 'pending_review' | 'confirmed' | 'failed';
+      error?: string;
+      result?: ReceiptScanResponse;
+    };
+
+    if (statusData.status === 'failed') {
+      throw new Error(statusData.error || 'Receipt scan failed');
+    }
+    if ((statusData.status === 'pending_review' || statusData.status === 'confirmed') && statusData.result) {
+      return statusData.result;
+    }
+  }
+
+  throw new Error('Receipt scan timed out while waiting for AI extraction');
 }
 
 export async function confirmReceipt(

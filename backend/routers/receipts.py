@@ -1,10 +1,10 @@
 import json
 from datetime import date
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form, status
 from sqlmodel import Session, select
 
-from backend.database import get_session
+from backend.database import get_session, engine
 from backend.models import (
     ReceiptAudit,
     ReceiptScanResponse,
@@ -94,6 +94,141 @@ def scan_receipt(
         items=processed_items,
         flags=flags,
     )
+
+
+def _process_receipt_audit_bg(
+    audit_id: int,
+    image_bytes_list: List[bytes],
+    store_name: Optional[str],
+    link_active_trip: bool,
+) -> None:
+    """Runs Gemini extraction and duplicate/alias matching in the background."""
+    with Session(engine) as session:
+        audit = session.get(ReceiptAudit, audit_id)
+        if not audit:
+            return
+        try:
+            extraction_result = parse_receipt_with_gemini(image_bytes_list)
+            final_store = (store_name or extraction_result.store_name or "Reliance Smart").strip()
+
+            trip_dt = date.today()
+            if extraction_result.trip_date:
+                try:
+                    trip_dt = date.fromisoformat(extraction_result.trip_date)
+                except Exception:
+                    trip_dt = date.today()
+
+            active_trip_quantities = None
+            if link_active_trip and audit.list_id:
+                active_items = session.exec(
+                    select(ListItem).where(ListItem.list_id == audit.list_id)
+                ).all()
+                active_trip_quantities = {li.item_id: li.needed_qty for li in active_items}
+
+            processed_items, flags = detect_duplicates_and_match_aliases(
+                extraction_result.items, session, active_trip_quantities
+            )
+
+            audit.store_name = final_store
+            audit.trip_date = trip_dt
+            audit.raw_extracted_json = json.dumps({
+                "store_name": final_store,
+                "trip_date": trip_dt.isoformat(),
+                "total_bill_amount": extraction_result.total_bill_amount,
+                "items": [item.model_dump() for item in processed_items],
+            })
+            audit.flagged_duplicates = json.dumps([f.model_dump() for f in flags])
+            audit.status = "pending_review"
+            session.add(audit)
+            session.commit()
+        except HTTPException as exc:
+            audit.status = "failed"
+            audit.raw_extracted_json = json.dumps({"error": exc.detail})
+            session.add(audit)
+            session.commit()
+        except Exception as exc:
+            audit.status = "failed"
+            audit.raw_extracted_json = json.dumps({"error": f"AI receipt parsing failed: {str(exc)}"})
+            session.add(audit)
+            session.commit()
+
+
+@router.post("/scan/start")
+def start_receipt_scan(
+    background_tasks: BackgroundTasks,
+    files: List[UploadFile] = File(...),
+    store_name: Optional[str] = Form(None),
+    link_active_trip: bool = Form(False),
+    session: Session = Depends(get_session),
+):
+    """
+    Preprocesses uploaded receipt photos, creates a processing ReceiptAudit record,
+    and runs Gemini extraction asynchronously so reverse proxies never 504-timeout.
+    """
+    saved_paths, image_bytes_list = save_and_preprocess_images(files)
+
+    list_id = None
+    if link_active_trip:
+        active_trip = session.exec(
+            select(ShoppingList).where(ShoppingList.status == "active").order_by(ShoppingList.id.desc())
+        ).first()
+        if active_trip:
+            list_id = active_trip.id
+
+    audit = ReceiptAudit(
+        list_id=list_id,
+        store_name=(store_name or "Reliance Smart").strip(),
+        trip_date=date.today(),
+        image_paths=json.dumps(saved_paths),
+        raw_extracted_json="{}",
+        flagged_duplicates="[]",
+        status="processing",
+    )
+    session.add(audit)
+    session.commit()
+    session.refresh(audit)
+
+    background_tasks.add_task(
+        _process_receipt_audit_bg,
+        audit.id,
+        image_bytes_list,
+        store_name,
+        link_active_trip,
+    )
+    return {"audit_id": audit.id, "status": "processing"}
+
+
+@router.get("/{audit_id}/status")
+def get_receipt_scan_status(audit_id: int, session: Session = Depends(get_session)):
+    audit = session.get(ReceiptAudit, audit_id)
+    if not audit:
+        raise HTTPException(status_code=404, detail="Receipt audit record not found")
+
+    if audit.status == "processing":
+        return {"audit_id": audit.id, "status": "processing"}
+
+    raw_data = json.loads(audit.raw_extracted_json) if audit.raw_extracted_json else {}
+    if audit.status == "failed":
+        return {
+            "audit_id": audit.id,
+            "status": "failed",
+            "error": raw_data.get("error", "Receipt scan failed"),
+        }
+
+    flags = json.loads(audit.flagged_duplicates) if audit.flagged_duplicates else []
+    result = ReceiptScanResponse(
+        audit_id=audit.id,
+        store_name=audit.store_name,
+        trip_date=audit.trip_date.isoformat() if audit.trip_date else date.today().isoformat(),
+        total_bill_amount=raw_data.get("total_bill_amount"),
+        items=raw_data.get("items", []),
+        flags=flags,
+    )
+    return {
+        "audit_id": audit.id,
+        "status": audit.status,
+        "result": result.model_dump(),
+    }
 
 @router.post("/{audit_id}/confirm")
 def confirm_receipt(
