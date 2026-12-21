@@ -11,6 +11,7 @@ services:
       - DATABASE_URL=sqlite:////data/grocery.db
       - SQLITE_JOURNAL_MODE=DELETE
       - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - APP_PASSWORD=${APP_PASSWORD:-}
     volumes:
       - homecart_data:/data
 

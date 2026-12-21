@@ -5,15 +5,16 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from sqlmodel import Session
 
+from backend.auth import require_auth
 from backend.database import init_db, engine
 from backend.seed import seed_database
-from backend.routers import items, trips, receipts, analytics
+from backend.routers import auth, items, trips, receipts, analytics
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -41,10 +42,12 @@ app.add_middleware(
 )
 
 # Include API routers
-app.include_router(items.router, prefix="/api")
-app.include_router(trips.router, prefix="/api")
-app.include_router(receipts.router, prefix="/api")
-app.include_router(analytics.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
+auth_deps = [Depends(require_auth)]
+app.include_router(items.router, prefix="/api", dependencies=auth_deps)
+app.include_router(trips.router, prefix="/api", dependencies=auth_deps)
+app.include_router(receipts.router, prefix="/api", dependencies=auth_deps)
+app.include_router(analytics.router, prefix="/api", dependencies=auth_deps)
 
 @app.get("/api/health")
 def health_check():

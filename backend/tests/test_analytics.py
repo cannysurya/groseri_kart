@@ -22,7 +22,9 @@ def session_fixture():
 
 
 @pytest.fixture(name="client")
-def client_fixture(session: Session):
+def client_fixture(session: Session, monkeypatch):
+    monkeypatch.delenv("APP_PASSWORD", raising=False)
+
     def get_session_override():
         yield session
 

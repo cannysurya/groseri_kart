@@ -1,4 +1,4 @@
-import { request } from './client';
+import { notifyUnauthorized, request } from './client';
 import type { ReceiptScanResponse, ReceiptConfirmPayload } from '../types';
 
 const MAX_IMAGE_WIDTH = 1600;
@@ -70,10 +70,14 @@ export async function scanReceipt(
 
   const startResponse = await fetch('/api/receipts/scan/start', {
     method: 'POST',
+    credentials: 'include',
     body: formData,
   });
 
   if (!startResponse.ok) {
+    if (startResponse.status === 401) {
+      notifyUnauthorized();
+    }
     let errorDetail = `Receipt scan failed (${startResponse.status})`;
     try {
       const errJson = await startResponse.json();
@@ -94,8 +98,13 @@ export async function scanReceipt(
   for (let attempt = 0; attempt < maxPolls; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
 
-    const statusResp = await fetch(`/api/receipts/${audit_id}/status`);
+    const statusResp = await fetch(`/api/receipts/${audit_id}/status`, {
+      credentials: 'include',
+    });
     if (!statusResp.ok) {
+      if (statusResp.status === 401) {
+        notifyUnauthorized();
+      }
       if (statusResp.status === 404) {
         throw new Error('Receipt scan job not found (404)');
       }

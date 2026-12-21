@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback } from 'react';
 import type { TabType } from './components/Navbar';
 import { Navbar } from './components/Navbar';
 import { OfflineBanner } from './components/OfflineBanner';
+import { LoginScreen } from './components/LoginScreen';
 import { AuditPage } from './pages/AuditPage';
 import { ShopPage } from './pages/ShopPage';
 import { ScanBillPage } from './pages/ScanBillPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { InsightsPage } from './pages/InsightsPage';
 import type { Item, ShoppingList, ListItem, ItemCreateInput, ItemUpdateInput } from './types';
+import { setUnauthorizedHandler } from './api/client';
+import { fetchAuthStatus, getCachedAuthOk, setCachedAuthOk, logout } from './api/auth';
 import { fetchItems, createItem, updateItem, deleteItem } from './api/items';
 import {
   fetchActiveTrip,
@@ -18,9 +21,11 @@ import {
   completeActiveTrip,
 } from './api/trips';
 import { useOfflineSync } from './hooks/useOfflineSync';
-import { ShoppingBag, RefreshCw, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ShoppingBag, RefreshCw, AlertCircle, CheckCircle2, LogOut } from 'lucide-react';
 
 export function App() {
+  const [authState, setAuthState] = useState<'checking' | 'authenticated' | 'unauthenticated'>('checking');
+  const [authEnabled, setAuthEnabled] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<TabType>('shop');
   const [insightsGenericName, setInsightsGenericName] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -45,6 +50,38 @@ export function App() {
       setNotification(null);
     }, 3500);
   };
+
+  // Check authentication status on mount and wire 401 handler
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setCachedAuthOk(false);
+      setAuthState('unauthenticated');
+    });
+
+    const checkAuth = async () => {
+      if (!navigator.onLine) {
+        setAuthState(getCachedAuthOk() ? 'authenticated' : 'unauthenticated');
+        return;
+      }
+      try {
+        const status = await fetchAuthStatus();
+        setAuthEnabled(status.auth_enabled);
+        if (status.authenticated) {
+          setCachedAuthOk(true);
+          setAuthState('authenticated');
+        } else {
+          setCachedAuthOk(false);
+          setAuthState('unauthenticated');
+        }
+      } catch {
+        // Fallback to cached auth state if server is temporarily unreachable
+        setAuthState(getCachedAuthOk() ? 'authenticated' : 'unauthenticated');
+      }
+    };
+
+    checkAuth();
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   // Initial load
   const loadInitialData = useCallback(async () => {
@@ -74,12 +111,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    loadInitialData();
-  }, [loadInitialData]);
+    if (authState === 'authenticated') {
+      loadInitialData();
+    }
+  }, [authState, loadInitialData]);
 
   // When back online, refresh server state
   useEffect(() => {
-    if (isOnline && !isSyncing && pendingSyncCount === 0) {
+    if (authState === 'authenticated' && isOnline && !isSyncing && pendingSyncCount === 0) {
       // Refresh items and trip
       Promise.all([fetchItems(), fetchActiveTrip()])
         .then(([freshItems, freshTrip]) => {
@@ -90,7 +129,17 @@ export function App() {
         })
         .catch(() => {});
     }
-  }, [isOnline, isSyncing, pendingSyncCount]);
+  }, [authState, isOnline, isSyncing, pendingSyncCount]);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Ignore network errors during logout
+    }
+    setCachedAuthOk(false);
+    setAuthState('unauthenticated');
+  };
 
   // --- Handlers for Active Trip ---
 
@@ -304,6 +353,27 @@ export function App() {
   // Count items not yet checked in cart for the badge
   const unpickedCount = activeTrip?.items?.filter((i) => !i.is_checked_in_cart).length || 0;
 
+  if (authState === 'checking') {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-12 text-slate-400 gap-3 font-sans">
+        <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
+        <span className="text-xs font-semibold">Checking session...</span>
+      </div>
+    );
+  }
+
+  if (authState === 'unauthenticated') {
+    return (
+      <LoginScreen
+        isOnline={isOnline}
+        onSuccess={() => {
+          setCachedAuthOk(true);
+          setAuthState('authenticated');
+        }}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
       {/* Offline sync status banner */}
@@ -341,6 +411,16 @@ export function App() {
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Offline
               </span>
+            )}
+            {authEnabled && (
+              <button
+                onClick={handleLogout}
+                title="Lock app"
+                aria-label="Lock app"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             )}
           </div>
         </div>
