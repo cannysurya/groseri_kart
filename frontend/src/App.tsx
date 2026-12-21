@@ -322,7 +322,7 @@ export function App() {
             </div>
             <div>
               <span className="font-black text-slate-900 text-base tracking-tight leading-none">
-                HomeCart
+                Groseri Kart
               </span>
               <span className="block text-[10px] text-emerald-700 font-bold uppercase tracking-widest leading-none mt-0.5">
                 Audit & Shop
@@ -371,7 +371,7 @@ export function App() {
         {loading && items.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 text-slate-400 gap-3">
             <RefreshCw className="w-8 h-8 animate-spin text-emerald-600" />
-            <span className="text-xs font-semibold">Loading HomeCart groceries...</span>
+            <span className="text-xs font-semibold">Loading Groseri Kart groceries...</span>
           </div>
         ) : (
           <>

@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="HomeCart API",
+    title="Groseri Kart API",
     description="Home Grocery & Price Tracker for Indian Households with AI Receipt Audit",
     version="2.0.0",
     lifespan=lifespan
@@ -50,7 +50,7 @@ app.include_router(analytics.router, prefix="/api")
 def health_check():
     return {
         "status": "ok",
-        "app": "HomeCart",
+        "app": "Groseri Kart",
         "gemini_configured": bool(os.environ.get("GEMINI_API_KEY")),
     }
 
@@ -79,12 +79,12 @@ if static_dir and os.path.isdir(static_dir):
         index_path = os.path.join(static_dir, "index.html")
         if os.path.isfile(index_path):
             return FileResponse(index_path)
-        return {"status": "HomeCart API running"}
+        return {"status": "Groseri Kart API running"}
 else:
     @app.get("/")
     async def index():
         return {
-            "status": "HomeCart API running",
+            "status": "Groseri Kart API running",
             "docs": "/docs",
             "message": "Frontend not yet built into dist/"
         }

@@ -1,4 +1,4 @@
-# HomeCart — Indian Household Grocery & Price Tracker (Phase 2 — Bill-First AI Receipt Audit)
+# Groseri Kart — Indian Household Grocery & Price Tracker (Phase 2 — Bill-First AI Receipt Audit)
 
 A self-hosted, mobile-first Progressive Web App (PWA) tailored for an Indian 4-member household to manage monthly bulk grocery shopping (specifically optimized for Reliance Smart, DMart, and local supermarkets).
 

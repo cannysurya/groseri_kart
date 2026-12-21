@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
-        name: 'HomeCart — Indian Grocery & Price Tracker',
-        short_name: 'HomeCart',
+        name: 'Groseri Kart — Indian Grocery & Price Tracker',
+        short_name: 'Groseri Kart',
         description: 'Mobile-first PWA for Indian household grocery shopping & Reliance Smart price tracking',
         theme_color: '#059669',
         background_color: '#f8fafc',
